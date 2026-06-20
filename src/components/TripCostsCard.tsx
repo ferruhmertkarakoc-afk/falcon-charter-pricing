@@ -20,9 +20,6 @@ function SectionLabel({ children }: { children: string }) {
   )
 }
 
-function Separator() {
-  return <div className="col-span-full h-px bg-white/[0.07]" />
-}
 
 /** Section 3 — aggregate trip costs (whole trip, not per leg). */
 export function TripCostsCard({

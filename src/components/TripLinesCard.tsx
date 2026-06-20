@@ -4,7 +4,7 @@ import { lineRevenue } from '../lib/pricing'
 import { formatUSD } from '../lib/format'
 import { GlassCard } from './ui/GlassCard'
 import { SegmentedControl } from './ui/SegmentedControl'
-import { TextField } from './ui/TextField'
+import { AirportField } from './ui/AirportField'
 import { NumberField } from './ui/NumberField'
 
 interface TripLinesCardProps {
@@ -75,18 +75,16 @@ export function TripLinesCard({
                 {index + 1}
               </span>
 
-              <TextField
+              <AirportField
                 className="order-3 lg:order-2"
                 value={line.from}
                 placeholder="OMDW"
-                uppercase
                 onChange={(v) => onUpdateLine(line.id, { from: v })}
               />
-              <TextField
+              <AirportField
                 className="order-4 lg:order-3"
                 value={line.to}
                 placeholder="OERK"
-                uppercase
                 onChange={(v) => onUpdateLine(line.id, { to: v })}
               />
 

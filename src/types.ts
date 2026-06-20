@@ -4,6 +4,22 @@
 // (aircraft database, airport cost database, multi-currency, etc.).
 // ----------------------------------------------------------------------------
 
+export type AirportType = 'large' | 'medium' | 'small' | 'heliport'
+
+export interface Airport {
+  icao: string
+  iata: string
+  name: string
+  city: string
+  country: string
+  /** Elevation above MSL in feet. */
+  elevation: number
+  type: AirportType
+  /** Decimal degrees, WGS-84. */
+  lat: number
+  lon: number
+}
+
 export type AircraftId =
   | 'challenger'
   | 'legacy'

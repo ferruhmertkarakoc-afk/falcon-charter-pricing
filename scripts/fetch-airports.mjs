@@ -1,0 +1,154 @@
+/**
+ * Fetch the full global airport database from OurAirports and write a
+ * compact TypeScript data file to src/data/airports.ts.
+ *
+ * Usage:
+ *   node scripts/fetch-airports.mjs
+ *
+ * Source: https://ourairports.com/data/  (CC0 public domain)
+ * Downloads: airports.csv  (~7 MB, ~75 000 airports)
+ *
+ * The script keeps large_airport and medium_airport types and drops
+ * heliports, seaplane bases, and closed airports to keep bundle size
+ * manageable (~5 000 airports → ~600 KB raw, ~150 KB gzipped).
+ */
+
+import { createWriteStream, readFileSync, writeFileSync } from 'node:fs'
+import { pipeline } from 'node:stream/promises'
+import { createGunzip } from 'node:zlib'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { tmpdir } from 'node:os'
+import { get } from 'node:https'
+
+const __dir = dirname(fileURLToPath(import.meta.url))
+const OUT   = join(__dir, '..', 'src', 'data', 'airports.ts')
+const CSV   = join(tmpdir(), 'ourairports-airports.csv')
+const URL   = 'https://ourairports.com/data/airports.csv'
+
+// ── 1. Download ──────────────────────────────────────────────────────────────
+console.log('Downloading airports.csv …')
+await new Promise((resolve, reject) => {
+  get(URL, (res) => {
+    const dest = createWriteStream(CSV)
+    res.pipe(dest)
+    dest.on('finish', resolve)
+    dest.on('error', reject)
+  }).on('error', reject)
+})
+console.log('Downloaded.')
+
+// ── 2. Parse CSV ─────────────────────────────────────────────────────────────
+const text  = readFileSync(CSV, 'utf8')
+const lines = text.split('\n')
+const header = lines[0].split(',').map((h) => h.replace(/"/g, '').trim())
+
+const idx = (name) => header.indexOf(name)
+const iIcao   = idx('ident')
+const iIata   = idx('iata_code')
+const iName   = idx('name')
+const iType   = idx('type')
+const iCountry= idx('iso_country')
+const iMunic  = idx('municipality')
+const iElev   = idx('elevation_ft')
+const iLat    = idx('latitude_deg')
+const iLon    = idx('longitude_deg')
+
+const KEEP = new Set(['large_airport', 'medium_airport'])
+const TYPE_MAP = { large_airport: 'L', medium_airport: 'M', small_airport: 'S' }
+
+// Country ISO → name lookup (brief list; extend as needed)
+const COUNTRY_NAMES = {
+  US: 'United States', GB: 'United Kingdom', DE: 'Germany', FR: 'France',
+  IT: 'Italy', ES: 'Spain', PT: 'Portugal', NL: 'Netherlands', BE: 'Belgium',
+  CH: 'Switzerland', AT: 'Austria', GR: 'Greece', TR: 'Turkey', PL: 'Poland',
+  CZ: 'Czech Republic', HU: 'Hungary', RO: 'Romania', UA: 'Ukraine',
+  NO: 'Norway', SE: 'Sweden', FI: 'Finland', DK: 'Denmark', IS: 'Iceland',
+  RU: 'Russia', SA: 'Saudi Arabia', AE: 'United Arab Emirates', QA: 'Qatar',
+  KW: 'Kuwait', BH: 'Bahrain', OM: 'Oman', LB: 'Lebanon', JO: 'Jordan',
+  IL: 'Israel', EG: 'Egypt', IR: 'Iran', SY: 'Syria', YE: 'Yemen',
+  IQ: 'Iraq', CN: 'China', JP: 'Japan', KR: 'South Korea', SG: 'Singapore',
+  TH: 'Thailand', MY: 'Malaysia', PH: 'Philippines', ID: 'Indonesia',
+  VN: 'Vietnam', IN: 'India', PK: 'Pakistan', BD: 'Bangladesh',
+  LK: 'Sri Lanka', KZ: 'Kazakhstan', AU: 'Australia', NZ: 'New Zealand',
+  CA: 'Canada', MX: 'Mexico', BR: 'Brazil', AR: 'Argentina', CL: 'Chile',
+  CO: 'Colombia', PE: 'Peru', ZA: 'South Africa', NG: 'Nigeria',
+  KE: 'Kenya', ET: 'Ethiopia', TZ: 'Tanzania', GH: 'Ghana', SN: 'Senegal',
+  TN: 'Tunisia', MA: 'Morocco', DZ: 'Algeria', SD: 'Sudan',
+  FJ: 'Fiji', PF: 'French Polynesia',
+}
+
+function parseRow(raw) {
+  // Handle quoted CSV fields
+  const cols = []
+  let cur = '', inQ = false
+  for (const ch of raw + ',') {
+    if (ch === '"') { inQ = !inQ; continue }
+    if (ch === ',' && !inQ) { cols.push(cur); cur = ''; continue }
+    cur += ch
+  }
+  return cols
+}
+
+const rows = []
+for (let i = 1; i < lines.length; i++) {
+  if (!lines[i].trim()) continue
+  const c = parseRow(lines[i])
+  const type = c[iType]
+  if (!KEEP.has(type)) continue
+
+  const icao = c[iIcao]?.toUpperCase()
+  const iata = c[iIata]?.toUpperCase() ?? ''
+  const name = c[iName]?.replace(/'/g, "\\'") ?? ''
+  const muni = c[iMunic] ?? ''
+  const iso  = c[iCountry] ?? ''
+  const country = COUNTRY_NAMES[iso] ?? iso
+  const elev = parseInt(c[iElev] ?? '0', 10) || 0
+  const lat  = parseFloat(c[iLat] ?? '0') || 0
+  const lon  = parseFloat(c[iLon] ?? '0') || 0
+  const tc   = TYPE_MAP[type] ?? 'M'
+
+  if (!icao || icao.length < 3) continue
+
+  rows.push([icao, iata, name, muni, country, elev, tc, lat, lon])
+}
+
+console.log(`Parsed ${rows.length} airports.`)
+
+// ── 3. Render TypeScript ──────────────────────────────────────────────────────
+const pad = (s, n) => String(s).padEnd(n)
+const lines2 = rows.map(([icao, iata, name, city, country, elev, t, lat, lon]) =>
+  `  ['${pad(icao, 4)}', '${pad(iata, 3)}', '${name}', '${city}', '${country}', ${String(elev).padStart(5)}, '${t}', ${String(lat.toFixed(4)).padStart(9)}, ${String(lon.toFixed(4)).padStart(10)}],`
+)
+
+const out = `/**
+ * Auto-generated by scripts/fetch-airports.mjs — DO NOT EDIT MANUALLY.
+ * Source: OurAirports (https://ourairports.com) — CC0 public domain.
+ * Generated: ${new Date().toISOString()}
+ */
+
+import type { Airport } from '../types'
+
+type Row = readonly [
+  string, string, string, string, string,
+  number, 'L' | 'M' | 'S',
+  number, number,
+]
+
+const RAW: Row[] = [
+${lines2.join('\n')}
+]
+
+const TYPE_MAP: Record<string, Airport['type']> = { L: 'large', M: 'medium', S: 'small' }
+
+export const AIRPORTS: Airport[] = RAW.map(
+  ([icao, iata, name, city, country, elevation, t, lat, lon]) => ({
+    icao, iata, name, city, country, elevation,
+    type: TYPE_MAP[t] ?? 'medium',
+    lat, lon,
+  }),
+)
+`
+
+writeFileSync(OUT, out, 'utf8')
+console.log(`Written to ${OUT}`)

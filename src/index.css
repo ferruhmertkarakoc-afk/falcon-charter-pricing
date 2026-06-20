@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+/* ----------------------------------------------------------------------------
+   Falcon / FlyFalcon design tokens
+   Premium private-aviation palette: burgundy accent, warm off-white text,
+   deep charcoal / warm-black backgrounds, aircraft silver secondary text.
+---------------------------------------------------------------------------- */
+@theme {
+  --color-falcon-burgundy: #8f1d2c;
+  --color-falcon-red: #a32232;
+  --color-falcon-red-deep: #711722;
+
+  --color-charcoal: #151515;
+  --color-warm-black: #23201f;
+  --color-soft-black-brown: #2e2b2a;
+
+  --color-warm-white: #f7f5f2;
+  --color-off-white: #eeeae4;
+  --color-aircraft-silver: #d9d9d6;
+  --color-soft-grey: #bfc1c2;
+  --color-cabin-taupe: #b8a48f;
+
+  /* Sampled from the Falcon logo artwork background */
+  --color-falcon-bg: #27110f;
+
+  /* Positive-margin accent */
+  --color-falcon-gold: #be9f50;
+
+  --font-sans: "Intrinseca", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* ----------------------------------------------------------------------------
+   Intrinseca — primary app typeface (FlyFalcon brand font).
+   Regular is the base weight; Medium / SemiBold / Bold back the heavier
+   Tailwind weights so headings and key figures use true Intrinseca cuts.
+   Font files live in /public/fonts/.
+---------------------------------------------------------------------------- */
+@font-face {
+  font-family: "Intrinseca";
+  src: url("/fonts/Intrinseca-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Intrinseca";
+  src: url("/fonts/Intrinseca-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Intrinseca";
+  src: url("/fonts/Intrinseca-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Intrinseca";
+  src: url("/fonts/Intrinseca-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-warm-white);
+  background-color: #080302;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Hide number-input spinners for a cleaner, more polished field */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
